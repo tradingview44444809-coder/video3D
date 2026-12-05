@@ -1,0 +1,282 @@
+
+import bpy
+import math
+import os
+
+# ==========================================
+# STUDIO VIDEO 3D - GERADOR AUTOMATICO
+# FINANCAS E EDUCACAO
+# IDIOMA: PORTUGUES BRASILEIRO
+# ==========================================
+
+# CONFIGURACOES
+TITULO = "O PODER DO DINHEIRO"
+SUBTITULO = "Aprenda a construir seu futuro financeiro"
+
+DURACAO = 10
+FPS = 24
+
+# PASTA DE EXPORTACAO
+PASTA = os.path.join(
+    os.path.expanduser("~"),
+    "Videos",
+    "StudioVideo3D"
+)
+
+os.makedirs(PASTA, exist_ok=True)
+
+ARQUIVO = os.path.join(PASTA, "video_financeiro.mp4")
+
+# LIMPAR CENA
+bpy.ops.object.select_all(action="SELECT")
+bpy.ops.object.delete(use_global=False)
+
+scene = bpy.context.scene
+
+# CONFIGURAR VIDEO
+scene.render.engine = "BLENDER_EEVEE_NEXT"
+scene.render.resolution_x = 720
+scene.render.resolution_y = 1280
+scene.render.resolution_percentage = 100
+scene.render.fps = FPS
+
+scene.frame_start = 1
+scene.frame_end = DURACAO * FPS
+
+# CONFIGURAR FUNDO
+world = bpy.data.worlds.new("Fundo Cinematico")
+scene.world = world
+world.use_nodes = True
+world.node_tree.nodes["Background"].inputs[0].default_value = (
+    0.008, 0.015, 0.045, 1
+)
+
+# FUNCAO PARA CRIAR MATERIAL
+def material(nome, cor, metal=0.0, rugosidade=0.35):
+    mat = bpy.data.materials.new(nome)
+    mat.diffuse_color = (*cor, 1)
+    mat.use_nodes = True
+
+    shader = mat.node_tree.nodes.get("Principled BSDF")
+    shader.inputs["Base Color"].default_value = (*cor, 1)
+    shader.inputs["Metallic"].default_value = metal
+    shader.inputs["Roughness"].default_value = rugosidade
+
+    return mat
+
+
+OURO = material(
+    "Ouro Premium",
+    (0.95, 0.52, 0.06),
+    0.85,
+    0.2
+)
+
+AZUL = material(
+    "Azul Escuro",
+    (0.008, 0.025, 0.09)
+)
+
+BRANCO = material(
+    "Branco",
+    (1, 1, 1)
+)
+
+# FUNDO 3D
+bpy.ops.mesh.primitive_plane_add(
+    size=200,
+    location=(0, 0, -2.2)
+)
+
+fundo = bpy.context.object
+fundo.name = "Fundo Azul"
+fundo.data.materials.append(AZUL)
+
+# OBJETO 3D PRINCIPAL
+bpy.ops.mesh.primitive_uv_sphere_add(
+    segments=48,
+    ring_count=24,
+    radius=1.8,
+    location=(0, 0, 0)
+)
+
+esfera = bpy.context.object
+esfera.name = "Esfera Dourada"
+esfera.data.materials.append(OURO)
+
+# SUAVIZAR OBJETO
+bpy.ops.object.shade_smooth()
+
+# ANIMACAO DA ESFERA
+esfera.rotation_euler = (0, 0, 0)
+esfera.keyframe_insert(
+    data_path="rotation_euler",
+    frame=1
+)
+
+esfera.rotation_euler.z = math.radians(360)
+esfera.keyframe_insert(
+    data_path="rotation_euler",
+    frame=scene.frame_end
+)
+
+esfera.location.z = 0
+esfera.keyframe_insert(
+    data_path="location",
+    frame=1
+)
+
+esfera.location.z = 0.6
+esfera.keyframe_insert(
+    data_path="location",
+    frame=FPS * 5
+)
+
+esfera.location.z = 0
+esfera.keyframe_insert(
+    data_path="location",
+    frame=scene.frame_end
+)
+
+# ANEL AO REDOR DA ESFERA
+bpy.ops.mesh.primitive_torus_add(
+    major_radius=2.4,
+    minor_radius=0.055,
+    location=(0, 0, 0)
+)
+
+anel = bpy.context.object
+anel.name = "Anel Dourado"
+anel.data.materials.append(OURO)
+
+anel.rotation_euler = (
+    math.radians(60),
+    0,
+    0
+)
+
+anel.keyframe_insert(
+    data_path="rotation_euler",
+    frame=1
+)
+
+anel.rotation_euler.z = math.radians(360)
+
+anel.keyframe_insert(
+    data_path="rotation_euler",
+    frame=scene.frame_end
+)
+
+# FUNCAO PARA TEXTO
+def criar_texto(nome, conteudo, tamanho, posicao, mat):
+
+    curva = bpy.data.curves.new(nome, "FONT")
+    curva.body = conteudo
+    curva.size = tamanho
+    curva.align_x = "CENTER"
+    curva.extrude = 0.015
+
+    objeto = bpy.data.objects.new(nome, curva)
+    scene.collection.objects.link(objeto)
+
+    objeto.location = posicao
+    objeto.data.materials.append(mat)
+
+    return objeto
+
+
+# TITULO SUPERIOR
+criar_texto(
+    "Titulo",
+    TITULO,
+    0.48,
+    (0, 5.2, 0),
+    BRANCO
+)
+
+# SUBTITULO INFERIOR
+criar_texto(
+    "Subtitulo",
+    SUBTITULO,
+    0.22,
+    (0, -5.2, 0),
+    OURO
+)
+
+# CAMERA
+bpy.ops.object.camera_add(
+    location=(0, 0, 18)
+)
+
+camera = bpy.context.object
+camera.name = "Camera Principal"
+
+camera.data.type = "ORTHO"
+camera.data.ortho_scale = 14
+
+scene.camera = camera
+
+# ILUMINACAO
+def criar_luz(nome, local, potencia, tamanho):
+
+    bpy.ops.object.light_add(
+        type="AREA",
+        location=local
+    )
+
+    luz = bpy.context.object
+    luz.name = nome
+
+    luz.data.energy = potencia
+    luz.data.shape = "DISK"
+    luz.data.size = tamanho
+
+
+criar_luz(
+    "Luz Principal",
+    (4, 5, 8),
+    1600,
+    7
+)
+
+criar_luz(
+    "Luz Secundaria",
+    (-5, -3, 6),
+    1100,
+    5
+)
+
+criar_luz(
+    "Luz Superior",
+    (0, 5, 7),
+    900,
+    4
+)
+
+# CONFIGURAR VIDEO MP4
+scene.render.image_settings.file_format = "FFMPEG"
+scene.render.ffmpeg.format = "MPEG4"
+scene.render.ffmpeg.codec = "H264"
+scene.render.ffmpeg.constant_rate_factor = "MEDIUM"
+
+scene.render.filepath = ARQUIVO
+
+# CONFIGURAR ANIMACAO
+scene.render.film_transparent = False
+
+# INTERPOLACAO LINEAR
+for objeto in scene.objects:
+    if objeto.animation_data and objeto.animation_data.action:
+        for fc in objeto.animation_data.action.fcurves:
+            for key in fc.keyframe_points:
+                key.interpolation = "LINEAR"
+
+# SALVAR E RENDERIZAR
+scene.frame_set(1)
+
+print("INICIANDO GERACAO DO VIDEO 3D...")
+
+bpy.ops.render.render(animation=True)
+
+print("VIDEO GERADO COM SUCESSO!")
+print("ARQUIVO:", ARQUIVO)
